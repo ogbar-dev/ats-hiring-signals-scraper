@@ -1,0 +1,8 @@
+{
+  "job-result": {
+    "eventTitle": "Job Posting Extracted",
+    "eventDescription": "Charged once per unique, enriched job posting saved to the dataset (includes normalized salary, workplace type, seniority, tech tags, and B2B hiring intent signals). Duplicates, filtered-out postings, and errors are free.",
+    "eventPriceUsd": 0.0015,
+    "isPrimaryEvent": true
+  }
+}

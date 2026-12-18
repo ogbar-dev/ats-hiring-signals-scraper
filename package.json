@@ -1,0 +1,23 @@
+{
+  "name": "ats-hiring-signals-scraper",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Multi-ATS Jobs & Hiring Signals Scraper for Apify Store (Greenhouse, Lever, Ashby, SmartRecruiters, Workable)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "start:dev": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "apify": "^3.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

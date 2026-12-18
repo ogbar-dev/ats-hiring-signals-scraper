@@ -1,0 +1,88 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "overview": {
+      "title": "Jobs & Hiring Signals",
+      "transformation": {
+        "fields": [
+          "company",
+          "ats",
+          "title",
+          "department",
+          "location",
+          "workplaceType",
+          "seniority",
+          "salaryMin",
+          "salaryMax",
+          "salaryCurrency",
+          "hiringSignals",
+          "skills",
+          "postedAt",
+          "applyUrl"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "company": {
+            "label": "Company",
+            "format": "text"
+          },
+          "ats": {
+            "label": "ATS",
+            "format": "text"
+          },
+          "title": {
+            "label": "Job Title",
+            "format": "text"
+          },
+          "department": {
+            "label": "Department",
+            "format": "text"
+          },
+          "location": {
+            "label": "Location",
+            "format": "text"
+          },
+          "workplaceType": {
+            "label": "Workplace",
+            "format": "text"
+          },
+          "seniority": {
+            "label": "Seniority",
+            "format": "text"
+          },
+          "salaryMin": {
+            "label": "Salary Min",
+            "format": "number"
+          },
+          "salaryMax": {
+            "label": "Salary Max",
+            "format": "number"
+          },
+          "salaryCurrency": {
+            "label": "Currency",
+            "format": "text"
+          },
+          "hiringSignals": {
+            "label": "Hiring Signals",
+            "format": "array"
+          },
+          "skills": {
+            "label": "Tech / Skills",
+            "format": "array"
+          },
+          "postedAt": {
+            "label": "Posted At",
+            "format": "date"
+          },
+          "applyUrl": {
+            "label": "Apply URL",
+            "format": "link"
+          }
+        }
+      }
+    }
+  }
+}

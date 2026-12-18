@@ -1,0 +1,120 @@
+{
+  "title": "Multi-ATS Jobs & Hiring Signals Scraper",
+  "description": "Fetch live job postings directly from public ATS APIs (Greenhouse, Lever, Ashby, SmartRecruiters, Workable). Pass career URLs, ats:slug targets, plain company domains for auto-discovery, or select curated preset packs.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "targets": {
+      "title": "Custom Company Targets (ATS URLs, ats:slug, or Domains)",
+      "type": "array",
+      "description": "Direct ATS board URLs (e.g. 'https://boards.greenhouse.io/anthropic', 'https://jobs.ashbyhq.com/linear', 'https://jobs.lever.co/palantir'), shorthand 'ats:slug' strings (e.g. 'greenhouse:stripe', 'smartrecruiters:Wise'), or plain company domains (e.g. 'vercel.com', 'ramp.com') for automatic ATS discovery.",
+      "editor": "stringList",
+      "prefill": [
+        "greenhouse:stripe",
+        "ashby:linear",
+        "lever:palantir",
+        "smartrecruiters:Wise"
+      ]
+    },
+    "presetPacks": {
+      "title": "Curated Company Preset Packs",
+      "type": "array",
+      "description": "Optional built-in lists of verified high-growth companies across Greenhouse, Ashby, Lever, and SmartRecruiters. Combines with any custom targets.",
+      "editor": "select",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ai-labs",
+          "devtools-saas",
+          "fintech",
+          "enterprise"
+        ],
+        "enumTitles": [
+          "AI Labs (Anthropic, OpenAI, Scale AI, Cohere, Perplexity, ElevenLabs)",
+          "DevTools & SaaS (Stripe, Linear, Vercel, Cloudflare, Figma, Databricks, Notion, Supabase, PostHog, Render, Canonical, Palantir)",
+          "Fintech (Ramp, Plaid, Brex, Mercury, Coinbase, N26, Wise)",
+          "Enterprise (Bosch)"
+        ]
+      },
+      "default": []
+    },
+    "keywords": {
+      "title": "Include Keywords (Title / Description / Skills)",
+      "type": "array",
+      "description": "Keep jobs matching AT LEAST ONE of these keywords (case-insensitive). Leave empty to keep all jobs.",
+      "editor": "stringList",
+      "default": []
+    },
+    "excludeKeywords": {
+      "title": "Exclude Keywords",
+      "type": "array",
+      "description": "Skip any job whose title or description contains any of these terms (case-insensitive).",
+      "editor": "stringList",
+      "default": []
+    },
+    "locations": {
+      "title": "Location Filters",
+      "type": "array",
+      "description": "Keep jobs whose location matches at least one term (e.g. 'Remote', 'Europe', 'London', 'New York', 'San Francisco'). Leave empty for all locations.",
+      "editor": "stringList",
+      "default": []
+    },
+    "departments": {
+      "title": "Department Filters",
+      "type": "array",
+      "description": "Keep jobs whose department or team matches at least one term (e.g. 'Engineering', 'Sales', 'Product', 'Security').",
+      "editor": "stringList",
+      "default": []
+    },
+    "remoteOnly": {
+      "title": "Remote Jobs Only",
+      "type": "boolean",
+      "description": "Only return postings detected as remote-friendly.",
+      "default": false
+    },
+    "hasSalaryOnly": {
+      "title": "Only Jobs with Disclosed Salary",
+      "type": "boolean",
+      "description": "Only return postings where a salary/compensation range was found.",
+      "default": false
+    },
+    "postedWithinDays": {
+      "title": "Posted / Updated Within Last N Days",
+      "type": "integer",
+      "description": "Filter to fresh postings published or updated within the last N days. Set to 0 to disable date filtering.",
+      "minimum": 0,
+      "maximum": 365,
+      "default": 0
+    },
+    "includeFullDescription": {
+      "title": "Include Full Plain-Text Description",
+      "type": "boolean",
+      "description": "Include the cleaned full plain-text job description in each dataset item. Disable to keep payloads compact for AI/MCP agents.",
+      "default": true
+    },
+    "maxJobsPerCompany": {
+      "title": "Max Jobs per Company",
+      "type": "integer",
+      "description": "Maximum number of matching jobs to save per company (0 = unlimited).",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 50
+    },
+    "maxTotalJobs": {
+      "title": "Max Total Jobs",
+      "type": "integer",
+      "description": "Hard cap on total jobs saved to the dataset across all companies.",
+      "minimum": 1,
+      "maximum": 50000,
+      "default": 200
+    },
+    "concurrency": {
+      "title": "Concurrent Company Requests",
+      "type": "integer",
+      "description": "How many company ATS APIs to query in parallel (1–10).",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 5
+    }
+  }
+}
