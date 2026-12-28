@@ -8,7 +8,8 @@
       "title": "Search All Boards (built-in index of 800+ companies)",
       "type": "boolean",
       "description": "Turn on to search the built-in curated index of 800+ verified public career boards across Greenhouse, Ashby, Lever, SmartRecruiters and Workable — no company list needed. Combine with Keywords, Locations, Remote only, Minimum salary, Departments and Posted within days. Can be combined with custom targets and preset packs.",
-      "default": false
+      "default": false,
+      "editor": "checkbox"
     },
     "keywords": {
       "title": "Keywords (job title / description / skills)",
@@ -35,14 +36,16 @@
       "title": "Remote Jobs Only",
       "type": "boolean",
       "description": "Only return postings detected as remote-friendly.",
-      "default": false
+      "default": false,
+      "editor": "checkbox"
     },
     "salaryMin": {
       "title": "Minimum Salary",
       "type": "integer",
       "description": "Keep only jobs whose disclosed salary (top of range, annualized from hourly/monthly where known) is at least this amount, in the currency posted by the employer (usually USD). Jobs without a disclosed salary are dropped. 0 = disabled.",
       "minimum": 0,
-      "default": 0
+      "default": 0,
+      "editor": "number"
     },
     "departments": {
       "title": "Department Filters",
@@ -57,20 +60,23 @@
       "description": "Filter to fresh postings published or updated within the last N days. Set to 0 to disable date filtering.",
       "minimum": 0,
       "maximum": 365,
-      "default": 0
+      "default": 0,
+      "editor": "number"
     },
     "onlyNewSinceLastRun": {
       "title": "Only New Jobs Since Last Run",
       "type": "boolean",
       "description": "Output only jobs that were not seen in earlier runs that used the same 'Seen jobs store name'. Ideal for scheduled monitoring: each run returns just the newly posted jobs. The first run outputs everything and records it.",
-      "default": false
+      "default": false,
+      "editor": "checkbox"
     },
     "seenJobsStoreName": {
       "title": "Seen Jobs Store Name",
       "type": "string",
       "description": "Name of the key-value store that remembers job IDs across runs. Use different names to keep separate monitors (e.g. one per keyword search). Seen IDs are kept for 180 days.",
       "default": "ats-jobs-seen",
-      "pattern": "^[a-zA-Z0-9-]+$"
+      "pattern": "^[a-zA-Z0-9-]+$",
+      "editor": "textfield"
     },
     "targets": {
       "title": "Custom Company Targets (ATS URLs, ats:slug, or Domains)",
@@ -142,19 +148,22 @@
       "type": "integer",
       "description": "Optional cap on how many boards from the built-in index are scanned (0 = all 800+).",
       "minimum": 0,
-      "default": 0
+      "default": 0,
+      "editor": "number"
     },
     "hasSalaryOnly": {
       "title": "Only Jobs with Disclosed Salary",
       "type": "boolean",
       "description": "Only return postings where a salary/compensation range was found.",
-      "default": false
+      "default": false,
+      "editor": "checkbox"
     },
     "includeFullDescription": {
       "title": "Include Full Plain-Text Description",
       "type": "boolean",
       "description": "Include the cleaned full plain-text job description in each dataset item. Disable to keep payloads compact for AI/MCP agents.",
-      "default": true
+      "default": true,
+      "editor": "checkbox"
     },
     "maxJobsPerCompany": {
       "title": "Max Jobs per Company",
@@ -162,7 +171,8 @@
       "description": "Maximum number of matching jobs to save per company (0 = unlimited). Default 50.",
       "minimum": 0,
       "maximum": 5000,
-      "default": 50
+      "default": 50,
+      "editor": "number"
     },
     "maxTotalJobs": {
       "title": "Max Total Jobs",
@@ -170,7 +180,8 @@
       "description": "Hard cap on total jobs saved to the dataset across all companies.",
       "minimum": 1,
       "maximum": 50000,
-      "default": 200
+      "default": 200,
+      "editor": "number"
     },
     "concurrency": {
       "title": "Concurrent Company Requests",
@@ -178,7 +189,8 @@
       "description": "How many company ATS APIs to query in parallel (1–25). Default 5, or 15 in Search All Boards mode.",
       "minimum": 1,
       "maximum": 25,
-      "prefill": 5
+      "prefill": 5,
+      "editor": "number"
     }
   }
 }
