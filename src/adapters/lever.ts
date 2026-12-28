@@ -44,8 +44,20 @@ function mapLeverInterval(raw?: string): "year" | "month" | "hour" | null {
 }
 
 export async function fetchLeverJobs(target: CompanyTarget): Promise<RawJob[]> {
-  const url = `https://api.lever.co/v0/postings/${encodeURIComponent(target.slug)}?mode=json`;
-  const postings = await fetchJsonWithRetry<LeverPosting[]>(url);
+  const slug = encodeURIComponent(target.slug);
+  const primary = target.eu ? "https://api.eu.lever.co" : "https://api.lever.co";
+  const secondary = target.eu ? "https://api.lever.co" : "https://api.eu.lever.co";
+  let postings: LeverPosting[];
+  try {
+    postings = await fetchJsonWithRetry<LeverPosting[]>(`${primary}/v0/postings/${slug}?mode=json`, target.eu ? 2 : 1);
+  } catch (err) {
+    // Some Lever customers are hosted in the EU region only; fall back to the other region.
+    try {
+      postings = await fetchJsonWithRetry<LeverPosting[]>(`${secondary}/v0/postings/${slug}?mode=json`, 1);
+    } catch {
+      throw err;
+    }
+  }
   if (!Array.isArray(postings)) return [];
 
   return postings.map((p) => {

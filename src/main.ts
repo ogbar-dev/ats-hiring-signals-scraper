@@ -3,13 +3,36 @@ import { fetchJobsForTarget } from "./adapters/index.js";
 import { discoverTargetFromDomainOrUrl } from "./discovery.js";
 import { enrichJob } from "./enrichment.js";
 import { getPresetTargets } from "./presets.js";
-import type { ActorInput, CompanyTarget, EnrichedJob } from "./types.js";
+import { SEED_BOARDS } from "./data/seedBoards.js";
+import type { ActorInput, AtsProvider, CompanyTarget, EnrichedJob } from "./types.js";
 
-function matchesFilters(job: EnrichedJob, input: Required<Pick<
-  ActorInput,
-  "keywords" | "excludeKeywords" | "locations" | "departments" | "remoteOnly" | "hasSalaryOnly" | "postedWithinDays"
->>): boolean {
-  const searchable = `${job.title} ${job.department ?? ""} ${job.team ?? ""} ${job.skills.join(" ")} ${job.descriptionText ?? job.descriptionSnippet}`.toLowerCase();
+const DEFAULT_SEEN_STORE = "ats-jobs-seen";
+const SEEN_RECORD_KEY = "SEEN_JOBS";
+const SEEN_RETENTION_DAYS = 180;
+
+interface FilterInput {
+  keywords: string[];
+  excludeKeywords: string[];
+  locations: string[];
+  departments: string[];
+  remoteOnly: boolean;
+  hasSalaryOnly: boolean;
+  postedWithinDays: number;
+  salaryMin: number;
+}
+
+function annualizedTopSalary(job: EnrichedJob): number | null {
+  const top = job.salaryMax ?? job.salaryMin;
+  if (top === null || top === undefined) return null;
+  if (job.salaryPeriod === "hour") return top * 2080;
+  if (job.salaryPeriod === "month") return top * 12;
+  // Some boards publish hourly rates without a period; treat small numbers as hourly.
+  if (!job.salaryPeriod && top < 1000) return top * 2080;
+  return top;
+}
+
+function matchesFilters(job: EnrichedJob, input: FilterInput): boolean {
+  const searchable = (job.title + " " + (job.department ?? "") + " " + (job.team ?? "") + " " + job.skills.join(" ") + " " + (job.descriptionText ?? job.descriptionSnippet)).toLowerCase();
 
   if (input.keywords.length > 0) {
     const matched = input.keywords.some((kw) => searchable.includes(kw.toLowerCase()));
@@ -28,7 +51,7 @@ function matchesFilters(job: EnrichedJob, input: Required<Pick<
   }
 
   if (input.departments.length > 0) {
-    const deptHay = `${job.department ?? ""} ${job.team ?? ""}`.toLowerCase();
+    const deptHay = ((job.department ?? "") + " " + (job.team ?? "")).toLowerCase();
     const matched = input.departments.some((d) => deptHay.includes(d.toLowerCase()));
     if (!matched) return false;
   }
@@ -39,6 +62,11 @@ function matchesFilters(job: EnrichedJob, input: Required<Pick<
 
   if (input.hasSalaryOnly && job.salaryMin === null && job.salaryMax === null) {
     return false;
+  }
+
+  if (input.salaryMin > 0) {
+    const top = annualizedTopSalary(job);
+    if (top === null || top < input.salaryMin) return false;
   }
 
   if (input.postedWithinDays > 0) {
@@ -53,43 +81,99 @@ function matchesFilters(job: EnrichedJob, input: Required<Pick<
   return true;
 }
 
+function cleanList(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return v.map((x) => String(x).trim()).filter(Boolean);
+}
+
+function getSeedTargets(input: {
+  seedAtsProviders: string[];
+  seedCompanies: string[];
+  maxSeedBoards: number;
+}): CompanyTarget[] {
+  const atsFilter = new Set(input.seedAtsProviders.map((a) => a.toLowerCase()));
+  const companyFilter = input.seedCompanies.map((c) => c.toLowerCase());
+  let boards = SEED_BOARDS.filter((b) => atsFilter.size === 0 || atsFilter.has(b.ats));
+  if (companyFilter.length > 0) {
+    boards = boards.filter((b) => {
+      const hay = (b.company + " " + b.slug).toLowerCase();
+      return companyFilter.some((c) => hay.includes(c));
+    });
+  }
+  if (input.maxSeedBoards > 0) boards = boards.slice(0, input.maxSeedBoards);
+  return boards.map((b) => ({
+    company: b.company,
+    ats: b.ats as AtsProvider,
+    slug: b.slug,
+    eu: b.eu,
+    sourceInput: "seed:all-boards"
+  }));
+}
+
+interface SeenState {
+  updatedAt: string;
+  jobs: Record<string, string>; // jobKey -> ISO date first seen
+}
+
 await Actor.init();
 
 try {
   const rawInput = (await Actor.getInput<ActorInput>()) ?? {};
 
+  const searchAllBoards = Boolean(rawInput.searchAllBoards);
   const input = {
-    targets: (rawInput.targets ?? []).map((t) => t.trim()).filter(Boolean),
+    targets: cleanList(rawInput.targets),
     presetPacks: rawInput.presetPacks ?? [],
-    keywords: (rawInput.keywords ?? []).map((k) => k.trim()).filter(Boolean),
-    excludeKeywords: (rawInput.excludeKeywords ?? []).map((k) => k.trim()).filter(Boolean),
-    locations: (rawInput.locations ?? []).map((l) => l.trim()).filter(Boolean),
-    departments: (rawInput.departments ?? []).map((d) => d.trim()).filter(Boolean),
+    searchAllBoards,
+    seedAtsProviders: cleanList(rawInput.seedAtsProviders),
+    seedCompanies: cleanList(rawInput.seedCompanies),
+    maxSeedBoards: Math.max(0, Number(rawInput.maxSeedBoards ?? 0)),
+    keywords: cleanList(rawInput.keywords),
+    excludeKeywords: cleanList(rawInput.excludeKeywords),
+    locations: cleanList(rawInput.locations),
+    departments: cleanList(rawInput.departments),
     remoteOnly: Boolean(rawInput.remoteOnly),
     hasSalaryOnly: Boolean(rawInput.hasSalaryOnly),
+    salaryMin: Math.max(0, Number(rawInput.salaryMin ?? 0) || 0),
     postedWithinDays: Math.max(0, Number(rawInput.postedWithinDays ?? 0)),
+    onlyNewSinceLastRun: Boolean(rawInput.onlyNewSinceLastRun),
+    seenJobsStoreName: (rawInput.seenJobsStoreName ?? "").trim() || DEFAULT_SEEN_STORE,
     includeFullDescription: rawInput.includeFullDescription ?? true,
     maxJobsPerCompany: Math.max(0, Number(rawInput.maxJobsPerCompany ?? 50)),
     maxTotalJobs: Math.max(1, Number(rawInput.maxTotalJobs ?? 200)),
-    concurrency: Math.min(10, Math.max(1, Number(rawInput.concurrency ?? 5)))
+    // Search-all mode scans hundreds of boards, so use higher default parallelism there.
+    concurrency: Math.min(
+      25,
+      Math.max(
+        1,
+        // The input schema prefill (5) counts as "not set"; search-all mode then defaults to 15 parallel boards.
+        rawInput.concurrency === undefined || rawInput.concurrency === null || (searchAllBoards && Number(rawInput.concurrency) === 5)
+          ? (searchAllBoards ? 15 : 5)
+          : Number(rawInput.concurrency)
+      )
+    )
   };
 
-  // Fallback to ai-labs preset if user provided neither targets nor presetPacks
-  if (input.targets.length === 0 && input.presetPacks.length === 0) {
-    log.info("No targets or presetPacks provided; defaulting to presetPacks=['ai-labs'].");
+  // Backward compatible fallback: if nothing is specified, use the ai-labs preset.
+  if (input.targets.length === 0 && input.presetPacks.length === 0 && !input.searchAllBoards) {
+    log.info("No targets, presetPacks or searchAllBoards provided; defaulting to presetPacks=['ai-labs'].");
     input.presetPacks = ["ai-labs"];
   }
 
-  // 1. Resolve all targets (custom + preset packs), deduplicating by ats:slug
+  // 1. Resolve all targets (custom + preset packs + seed index), deduplicating by ats:slug
   const discoveredTargets = await Promise.all(
     input.targets.map((t) => discoverTargetFromDomainOrUrl(t))
   );
   const presetTargets = getPresetTargets(input.presetPacks);
+  const seedTargets = input.searchAllBoards ? getSeedTargets(input) : [];
+  if (input.searchAllBoards) {
+    log.info("Search-all-boards mode: " + seedTargets.length + " boards from the built-in index of " + SEED_BOARDS.length + " verified boards.");
+  }
 
   const uniqueTargetsMap = new Map<string, CompanyTarget>();
-  for (const target of [...discoveredTargets, ...presetTargets]) {
+  for (const target of [...discoveredTargets, ...presetTargets, ...seedTargets]) {
     if (!target) continue;
-    const key = `${target.ats}:${target.slug.toLowerCase()}`;
+    const key = target.ats + ":" + target.slug.toLowerCase();
     if (!uniqueTargetsMap.has(key)) {
       uniqueTargetsMap.set(key, target);
     }
@@ -106,10 +190,29 @@ try {
     await Actor.exit();
   }
 
-  log.info(`Starting Multi-ATS Jobs & Hiring Signals extraction across ${targets.length} companies (concurrency=${input.concurrency}, maxTotalJobs=${input.maxTotalJobs}).`);
+  // 2. Load cross-run "seen jobs" state (always tracked so later runs can use onlyNewSinceLastRun)
+  const startedAt = new Date();
+  const today = startedAt.toISOString().slice(0, 10);
+  let seenStore: Awaited<ReturnType<typeof Actor.openKeyValueStore>> | null = null;
+  let previousSeen: Record<string, string> = {};
+  try {
+    seenStore = await Actor.openKeyValueStore(input.seenJobsStoreName);
+    const state = await seenStore.getValue<SeenState>(SEEN_RECORD_KEY);
+    if (state?.jobs) previousSeen = state.jobs;
+    log.info("Seen-jobs state '" + input.seenJobsStoreName + "': " + Object.keys(previousSeen).length + " previously seen jobs" + (input.onlyNewSinceLastRun ? " (onlyNewSinceLastRun=ON)" : "") + ".");
+  } catch (err) {
+    log.warning("Could not open seen-jobs store '" + input.seenJobsStoreName + "': " + (err instanceof Error ? err.message : String(err)));
+    if (input.onlyNewSinceLastRun) throw err;
+  }
+  const hadPreviousState = Object.keys(previousSeen).length > 0;
+  const newlySeen: Record<string, string> = {};
+
+  log.info("Starting Multi-ATS Jobs & Hiring Signals extraction across " + targets.length + " companies (concurrency=" + input.concurrency + ", maxTotalJobs=" + input.maxTotalJobs + ").");
 
   const seenJobKeys = new Set<string>();
   let totalSaved = 0;
+  let reserved = 0;
+  let skippedAlreadySeen = 0;
   let limitReached = false;
 
   const companyStats: {
@@ -141,27 +244,42 @@ try {
 
         let matchedCount = 0;
         const toPush: EnrichedJob[] = [];
+        const observedKeys: string[] = [];
+        const deferredKeys = new Set<string>(); // matched but not saved because of limits -> keep "new" for next run
 
         for (const raw of rawJobs) {
-          if (limitReached) break;
-          const jobKey = `${raw.ats}:${raw.companySlug.toLowerCase()}:${raw.jobId}`;
+          const jobKey = raw.ats + ":" + raw.companySlug.toLowerCase() + ":" + raw.jobId;
           if (seenJobKeys.has(jobKey)) continue;
+          seenJobKeys.add(jobKey);
+          observedKeys.push(jobKey);
+
+          if (limitReached) {
+            deferredKeys.add(jobKey);
+            continue;
+          }
 
           const enriched = enrichJob(raw, input.includeFullDescription);
           if (!matchesFilters(enriched, input)) continue;
 
+          if (input.onlyNewSinceLastRun && previousSeen[jobKey]) {
+            skippedAlreadySeen++;
+            continue;
+          }
+
           matchedCount++;
-          seenJobKeys.add(jobKey);
 
           if (input.maxJobsPerCompany > 0 && toPush.length >= input.maxJobsPerCompany) {
-            break;
+            deferredKeys.add(jobKey);
+            continue;
           }
 
-          if (totalSaved + toPush.length >= input.maxTotalJobs) {
+          if (reserved >= input.maxTotalJobs) {
             limitReached = true;
-            break;
+            deferredKeys.add(jobKey);
+            continue;
           }
 
+          reserved++;
           toPush.push(enriched);
         }
 
@@ -185,6 +303,10 @@ try {
           }
         }
 
+        for (const k of observedKeys) {
+          if (!deferredKeys.has(k) && !previousSeen[k]) newlySeen[k] = today;
+        }
+
         companyStats.push({
           company: target.company,
           ats: target.ats,
@@ -194,12 +316,14 @@ try {
           saved: toPush.length
         });
 
-        log.info(
-          `[${target.ats}] ${target.company}: fetched=${rawJobs.length}, matched=${matchedCount}, saved=${toPush.length} (total=${totalSaved})`
-        );
+        if (!input.searchAllBoards || companyStats.length % 50 === 0) {
+          log.info(
+            "[" + target.ats + "] " + target.company + ": fetched=" + rawJobs.length + ", matched=" + matchedCount + ", saved=" + toPush.length + " (total=" + totalSaved + ", boards done=" + companyStats.length + "/" + targets.length + ")"
+          );
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        log.warning(`[${target.ats}] ${target.company} (${target.slug}) failed: ${msg}`);
+        log.warning("[" + target.ats + "] " + target.company + " (" + target.slug + ") failed: " + msg);
         companyStats.push({
           company: target.company,
           ats: target.ats,
@@ -217,22 +341,47 @@ try {
     Array.from({ length: Math.min(input.concurrency, targets.length) }, () => worker())
   );
 
+  // 3. Persist seen-jobs state (merge + prune entries older than retention window)
+  let seenStateSize = Object.keys(previousSeen).length;
+  if (seenStore) {
+    try {
+      const cutoff = new Date(startedAt.getTime() - SEEN_RETENTION_DAYS * 86400000).toISOString().slice(0, 10);
+      const merged: Record<string, string> = {};
+      for (const [k, v] of Object.entries(previousSeen)) {
+        if (v >= cutoff) merged[k] = v;
+      }
+      Object.assign(merged, newlySeen);
+      await seenStore.setValue(SEEN_RECORD_KEY, { updatedAt: new Date().toISOString(), jobs: merged } satisfies SeenState);
+      seenStateSize = Object.keys(merged).length;
+    } catch (err) {
+      log.warning("Could not save seen-jobs state: " + (err instanceof Error ? err.message : String(err)));
+    }
+  }
+
   const summary = {
     status: "completed",
+    mode: input.searchAllBoards ? "search-all-boards" : "targets",
+    seedBoardsAvailable: SEED_BOARDS.length,
     companiesTargeted: targets.length,
     companiesSucceeded: companyStats.filter((c) => !c.error).length,
     companiesFailed: companyStats.filter((c) => Boolean(c.error)).length,
     totalJobsSaved: totalSaved,
+    onlyNewSinceLastRun: input.onlyNewSinceLastRun,
+    skippedAlreadySeen: input.onlyNewSinceLastRun ? skippedAlreadySeen : 0,
+    hadPreviousSeenState: hadPreviousState,
+    seenJobsStoreName: input.seenJobsStoreName,
+    seenJobsTracked: seenStateSize,
     remoteJobs,
     jobsWithSalary,
     atsBreakdown: atsCounts,
     hiringSignalsBreakdown: signalCounts,
     companies: companyStats,
+    durationSecs: Math.round((Date.now() - startedAt.getTime()) / 100) / 10,
     finishedAt: new Date().toISOString()
   };
 
   await Actor.setValue("RUN_SUMMARY", summary);
-  log.info(`Done! Saved ${totalSaved} enriched jobs across ${summary.companiesSucceeded}/${targets.length} companies (withSalary=${jobsWithSalary}, remote=${remoteJobs}).`);
+  log.info("Done! Saved " + totalSaved + " enriched jobs across " + summary.companiesSucceeded + "/" + targets.length + " companies (withSalary=" + jobsWithSalary + ", remote=" + remoteJobs + ", skippedAlreadySeen=" + summary.skippedAlreadySeen + ") in " + summary.durationSecs + "s.");
 } finally {
   await Actor.exit();
 }

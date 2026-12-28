@@ -27,11 +27,27 @@ export interface CompanyTarget {
   ats: AtsProvider;
   slug: string;
   sourceInput: string;
+  /** Lever EU-hosted board (api.eu.lever.co). */
+  eu?: boolean;
 }
 
 export interface ActorInput {
   targets?: string[];
   presetPacks?: PresetPackId[];
+  /** Search the built-in curated index of 800+ verified public ATS boards. */
+  searchAllBoards?: boolean;
+  /** Restrict the built-in index to these ATS providers (default: all). */
+  seedAtsProviders?: AtsProvider[];
+  /** Restrict the built-in index to boards whose company name contains one of these terms. */
+  seedCompanies?: string[];
+  /** Cap how many boards from the built-in index are scanned (0 = all). */
+  maxSeedBoards?: number;
+  /** Minimum salary (annualized where the period is known). Jobs without salary are dropped when > 0. */
+  salaryMin?: number;
+  /** Only output jobs not seen in previous runs that used the same seenJobsStoreName. */
+  onlyNewSinceLastRun?: boolean;
+  /** Named key-value store that remembers seen job IDs across runs. */
+  seenJobsStoreName?: string;
   keywords?: string[];
   excludeKeywords?: string[];
   locations?: string[];

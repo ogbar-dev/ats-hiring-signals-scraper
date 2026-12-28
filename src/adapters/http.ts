@@ -1,7 +1,7 @@
 export async function fetchJsonWithRetry<T>(
   url: string,
   retries = 2,
-  timeoutMs = 15000
+  timeoutMs = 40000
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {

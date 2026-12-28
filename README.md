@@ -1,66 +1,120 @@
-# Multi-ATS Jobs & Hiring Signals Scraper
+# Career Site Jobs Scraper & Search — Greenhouse, Ashby, Lever, SmartRecruiters, Workable
 
-Extract structured, enriched job postings, normalized salaries, tech stacks, and B2B hiring intent signals directly from official public ATS career APIs — **Greenhouse, Ashby, Lever, SmartRecruiters, and Workable** — with **zero login, zero headless browser, and zero proxy costs**.
+**Search live job postings across 800+ company career sites by keyword — no company list required.** This career site jobs scraper turns public applicant tracking system (ATS) job boards into one searchable jobs index. Enable **Search All Boards** and filter by keywords, location, remote-only, minimum salary, department and posting date, or monitor new jobs with **Only New Jobs Since Last Run**.
 
-Built for **B2B GTM / RevOps teams**, **recruiters**, **job aggregators**, and **AI / MCP agents** that need fresh, structured career-site data in seconds.
+It reads jobs straight from the public job-board APIs of **Greenhouse, Ashby, Lever (US & EU), SmartRecruiters and Workable**. There is no login, no headless browser and no proxy, so runs are fast and cheap. Every job is enriched with normalized salary, workplace type, seniority, tech/skill tags and B2B hiring-intent signals.
 
----
+You can still target specific companies exactly as before: career board URLs, ats:slug shorthand, company domains (auto-discovery) and curated preset packs all keep working.
 
-## Why This Actor?
+## What it does
 
-- **5 Official Public ATS APIs**: Queries Greenhouse, Ashby, Lever, SmartRecruiters, and Workable directly over JSON APIs (no fragile DOM scraping).
-- **Automatic ATS Discovery from Plain Domains**: Pass `vercel.com` or `ramp.com` and the Actor automatically probes ATS endpoints (selecting the board with the highest active job count) and inspects `/careers` & `/jobs` pages if needed.
-- **26+ Verified Preset Companies Built-In**: Start immediately with curated packs (`ai-labs`, `devtools-saas`, `fintech`, `enterprise`) covering Anthropic, OpenAI, Perplexity, Scale AI, Cohere, ElevenLabs, Stripe, Linear, Vercel, Cloudflare, Figma, Databricks, Notion, Supabase, Ramp, Plaid, Brex, Mercury, Coinbase, Wise, Palantir, and more.
-- **Normalized Compensation**: Pulls native structured compensation from Ashby & Lever and extracts salary ranges (`salaryMin`, `salaryMax`, `salaryCurrency`, `salaryPeriod`) from Greenhouse/SmartRecruiters/Workable descriptions.
-- **B2B Hiring Intent Signals**: Automatically tags postings with actionable buying/expansion signals (`ai_ml_investment`, `enterprise_gtm_expansion`, `security_compliance`, `platform_infra_scaling`, `data_analytics_scaling`, `executive_leadership`, `international_expansion`, `product_design_growth`).
-- **AI & MCP Friendly**: Toggle `includeFullDescription: false` for compact, token-efficient payloads ready for Claude, Cursor, Clay, n8n, or Make workflows.
+- 🔎 **Keyword job search across 800+ career sites** — a built-in, verified index of company boards (Greenhouse, Ashby, Lever, SmartRecruiters, Workable), typically 140,000+ live jobs.
+- 🎯 **Filters**: keywords (title/description/skills), exclude keywords, location, remote only, minimum salary, departments, posted within N days, only jobs with salary.
+- 🆕 **Only new jobs since last run** — remembers seen job IDs in a named key-value store, perfect for scheduled daily monitoring and alerts.
+- 🏢 **Company targeting (classic mode)** — ATS URLs, greenhouse:stripe style shorthand, company domains, preset packs (AI labs, devtools & SaaS, fintech, enterprise).
+- 💰 **Normalized salaries** — min/max, currency, period, parsed from structured compensation or the description.
+- 📈 **Hiring signals** — AI/ML investment, enterprise GTM expansion, security/compliance, platform scaling, data analytics, leadership hiring, international expansion and more.
+- 🤖 **AI-agent & MCP friendly** — clean JSON output, optional compact mode without full descriptions.
 
----
+## How to search jobs across all career sites
 
-## Use Cases
+1. Set **Search All Boards** to true.
+2. Add **Keywords**, e.g. "data engineer".
+3. Optionally set **Locations**, **Remote jobs only**, **Minimum salary**, **Departments**, **Posted within days**.
+4. Raise **Max Total Jobs** (default 200) if you want more results.
+5. Run and export JSON, CSV or Excel.
 
-1. **B2B Sales & GTM Intent (Clay / n8n / HubSpot)**: Monitor target accounts' career pages weekly to spot hiring surges in AI, Security/SOC 2, Enterprise Sales, or Platform Infrastructure.
-2. **Tech Recruiting & Talent Sourcing**: Track remote or high-compensation engineering roles across top AI labs and SaaS companies with normalized salary & tech-stack filters.
-3. **AI Agents & MCP Tools**: Plug directly into an AI agent workflow to answer "Which Series B+ fintechs are hiring remote Rust/Kubernetes engineers paying $200k+?"
-4. **Competitive Intelligence**: Track competitors' hiring velocity by department, seniority, and geography via `RUN_SUMMARY` in the Key-Value Store.
-
----
-
-## Input Example
+### Example input: remote machine learning jobs
 
 ```json
 {
-  "targets": [
-    "greenhouse:anthropic",
-    "ashby:linear",
-    "lever:palantir",
-    "smartrecruiters:Wise",
-    "vercel.com",
-    "ramp.com"
-  ],
-  "presetPacks": ["ai-labs"],
-  "keywords": ["engineer", "ai"],
-  "remoteOnly": false,
-  "hasSalaryOnly": true,
-  "postedWithinDays": 30,
-  "includeFullDescription": false,
-  "maxJobsPerCompany": 25,
-  "maxTotalJobs": 200,
-  "concurrency": 5
+  "searchAllBoards": true,
+  "keywords": ["machine learning", "ml engineer"],
+  "remoteOnly": true,
+  "maxJobsPerCompany": 0,
+  "maxTotalJobs": 5000
 }
 ```
 
-### Supported Target Formats
+### Example input: senior product manager jobs in London or Berlin, posted this week
 
-| Format | Example |
-|---|---|
-| Shorthand `ats:slug` | `greenhouse:stripe`, `ashby:linear`, `lever:palantir`, `smartrecruiters:Wise` |
-| Direct ATS URL | `https://boards.greenhouse.io/anthropic`, `https://jobs.ashbyhq.com/openai` |
-| Plain Company Domain | `vercel.com`, `ramp.com` (auto-discovers the active ATS board) |
+```json
+{
+  "searchAllBoards": true,
+  "keywords": ["product manager"],
+  "locations": ["London", "Berlin"],
+  "postedWithinDays": 7,
+  "maxTotalJobs": 1000
+}
+```
 
----
+### Example input: engineering jobs paying at least $180k
 
-## Output Example (Dataset Item)
+```json
+{
+  "searchAllBoards": true,
+  "departments": ["Engineering"],
+  "salaryMin": 180000,
+  "maxTotalJobs": 2000
+}
+```
+
+### Example input: daily monitor — only jobs new since the last run
+
+```json
+{
+  "searchAllBoards": true,
+  "keywords": ["security engineer"],
+  "onlyNewSinceLastRun": true,
+  "seenJobsStoreName": "security-engineer-monitor",
+  "maxTotalJobs": 5000
+}
+```
+
+Schedule this input daily. The first run returns all matching jobs; every later run returns only jobs that were not seen before.
+
+### Example input: specific companies (classic mode, unchanged)
+
+```json
+{
+  "targets": ["greenhouse:stripe", "ashby:linear", "https://jobs.lever.co/palantir", "vercel.com"],
+  "presetPacks": ["ai-labs"],
+  "keywords": ["engineer"],
+  "maxJobsPerCompany": 50,
+  "maxTotalJobs": 200
+}
+```
+
+## Input
+
+| Field | Type | Description |
+|---|---|---|
+| `searchAllBoards` | boolean | Search the built-in index of 800+ verified company career boards. |
+| `keywords` | string[] | Keep jobs matching at least one keyword in title, description, department or skills. |
+| `excludeKeywords` | string[] | Drop jobs containing any of these terms. |
+| `locations` | string[] | Keep jobs whose location matches at least one term (e.g. "Remote", "Europe", "London"). |
+| `remoteOnly` | boolean | Only remote-friendly postings. |
+| `salaryMin` | integer | Minimum disclosed salary (top of range, annualized). Jobs without salary are dropped. |
+| `departments` | string[] | Keep jobs whose department or team matches. |
+| `postedWithinDays` | integer | Only jobs published/updated within the last N days. |
+| `onlyNewSinceLastRun` | boolean | Only jobs not seen in previous runs using the same seen-jobs store. |
+| `seenJobsStoreName` | string | Named key-value store for seen job IDs (default `ats-jobs-seen`). |
+| `targets` | string[] | Company targets: ATS URLs, `ats:slug` shorthand, or domains. |
+| `presetPacks` | string[] | Curated packs: ai-labs, devtools-saas, fintech, enterprise. |
+| `seedAtsProviders` | string[] | In Search All Boards mode, limit to certain ATS platforms. |
+| `seedCompanies` | string[] | In Search All Boards mode, limit to boards whose company name contains a term. |
+| `maxSeedBoards` | integer | In Search All Boards mode, scan at most N boards (0 = all). |
+| `hasSalaryOnly` | boolean | Only jobs with a disclosed salary. |
+| `includeFullDescription` | boolean | Include full plain-text description (default true). |
+| `maxJobsPerCompany` | integer | Cap matching jobs per company (default 50, 0 = unlimited). |
+| `maxTotalJobs` | integer | Cap total jobs saved (default 200). |
+| `concurrency` | integer | Parallel board requests, 1–25 (default 5; 15 in Search All Boards mode). |
+
+If no targets, preset packs or Search All Boards are given, the Actor falls back to the AI labs preset (same as before).
+
+## Output
+
+Each dataset item is one job:
 
 ```json
 {
@@ -93,30 +147,32 @@ Built for **B2B GTM / RevOps teams**, **recruiters**, **job aggregators**, and *
 }
 ```
 
-Every run also writes a structured `RUN_SUMMARY` JSON object to the default Key-Value Store containing per-company counts, ATS breakdown, remote/salary totals, and aggregated hiring signals.
+Every run also writes a `RUN_SUMMARY` record to the default key-value store: mode, boards scanned, successes/failures, jobs saved, jobs skipped as already seen, remote and salary counts, ATS breakdown, hiring-signal counts and duration.
 
----
+## Pricing
 
-## Pricing (Pay-Per-Event)
+Pay per event: **$0.0015 per job saved**, i.e. **$1.50 per 1,000 jobs**, plus a small Actor start fee ($0.00005 per GB of memory). Jobs that are filtered out, duplicates and failed board lookups are **never charged**. Use **Max Total Jobs** to control spend per run.
 
-- **Recommended Store Pricing**: **Pay-Per-Event (PPE)** — **$0.0015 per job saved** (`$1.50 / 1,000 jobs`), primary event: `job-result`.
-- Duplicates, filtered-out jobs, and failed company lookups are **never charged**.
-- Because the Actor uses lightweight native HTTP JSON fetches (no Playwright/Chrome, no residential proxies), compute cost per 1,000 jobs is fractions of a cent — delivering ~95%+ gross margin while undercutting competing ATS scrapers ($2–$7 / 1,000 jobs).
+| Jobs saved | Price |
+|---:|---:|
+| 100 | $0.15 |
+| 1,000 | $1.50 |
+| 10,000 | $15.00 |
 
----
+## Use cases
 
-## Local Development & Deployment
+- **Job seekers & job boards**: search thousands of company career pages at once for roles like "data engineer remote".
+- **Recruiters & sourcers**: find fresh openings by keyword, location and salary.
+- **B2B sales & lead generation**: detect companies hiring for AI, security, sales or infrastructure roles as buying-intent signals.
+- **Market & competitive intelligence**: track hiring velocity of competitors over time with only-new-jobs monitoring.
 
-```bash
-npm install
-npm run build
-npm start
-```
+## Notes & limits
 
-To publish to Apify Store once authenticated with Apify CLI:
+- The built-in index contains 800+ boards verified against public ATS APIs. Boards that disappear are skipped and reported in the run summary.
+- SmartRecruiters boards are read from the public postings API (up to 100 postings per company).
+- Salary filtering uses the posted currency as-is (most postings are in USD).
+- Only public job postings are collected; no personal data.
 
-```bash
-npm i -g apify-cli
-apify login
-apify push
-```
+## Data sources & attribution
+
+The built-in board index was curated and re-verified from public ATS job-board endpoints, partly derived from the open [ATS job boards directory](https://github.com/storesignalhq/ats-job-boards) by storesignalhq (CC BY 4.0).

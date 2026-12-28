@@ -1,6 +1,6 @@
 {
   "actorOutputSchemaVersion": 1,
-  "title": "Output schema of Multi-ATS Jobs & Hiring Signals Scraper",
+  "title": "Output schema of Career Site Jobs Scraper & Search",
   "properties": {
     "overview": {
       "type": "string",
@@ -11,6 +11,11 @@
       "type": "string",
       "title": "All Job Postings (JSON)",
       "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "summary": {
+      "type": "string",
+      "title": "Run Summary (JSON)",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/RUN_SUMMARY"
     }
   }
 }

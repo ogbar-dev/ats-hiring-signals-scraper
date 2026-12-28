@@ -1,9 +1,9 @@
 {
   "actorSpecification": 1,
   "name": "ats-hiring-signals-scraper",
-  "title": "Multi-ATS Jobs & Hiring Signals Scraper",
-  "description": "Extract structured job postings, normalized salaries, tech stacks, and B2B hiring intent signals directly from Greenhouse, Lever, Ashby, SmartRecruiters, and Workable career APIs \u2014 no login, no proxies.",
-  "version": "1.0",
+  "title": "Career Site Jobs Scraper & Search \u2014 Greenhouse, Ashby, Lever",
+  "description": "Search live jobs across 800+ company career sites on Greenhouse, Ashby, Lever, SmartRecruiters & Workable by keyword, location, remote, salary & date. Only-new-jobs monitoring, salaries, hiring signals.",
+  "version": "1.1",
   "meta": {
     "templateId": "ts-empty"
   },
